@@ -211,24 +211,26 @@ fn read_block_container(
             }
         }
     }
-    let block_entities = nbt_as!(&nbt["BlockEntities"], Value::List);
     let mut parsed_block_entities = FxHashMap::default();
-    for block_entity in block_entities {
-        let val = nbt_as!(block_entity, Value::Compound);
-        let pos_array = nbt_as!(&val["Pos"], Value::IntArray);
-        let pos = BlockPos {
-            x: pos_array[0],
-            y: pos_array[1],
-            z: pos_array[2],
-        };
-        let id = nbt_as!(&val.get("Id").unwrap_or_else(|| &val["id"]), Value::String);
-        let data = match version {
-            2 => val,
-            3 => nbt_as!(&val["Data"], Value::Compound),
-            _ => unreachable!(),
-        };
-        if let Some(parsed) = BlockEntity::from_nbt(id, data) {
-            parsed_block_entities.insert(pos, parsed);
+    if let Some(block_entities) = nbt.get("BlockEntities") {
+        let block_entities = nbt_as!(block_entities, Value::List);
+        for block_entity in block_entities {
+            let val = nbt_as!(block_entity, Value::Compound);
+            let pos_array = nbt_as!(&val["Pos"], Value::IntArray);
+            let pos = BlockPos {
+                x: pos_array[0],
+                y: pos_array[1],
+                z: pos_array[2],
+            };
+            let id = nbt_as!(&val.get("Id").unwrap_or_else(|| &val["id"]), Value::String);
+            let data = match version {
+                2 => val,
+                3 => nbt_as!(&val["Data"], Value::Compound),
+                _ => unreachable!(),
+            };
+            if let Some(parsed) = BlockEntity::from_nbt(id, data) {
+                parsed_block_entities.insert(pos, parsed);
+            }
         }
     }
 
