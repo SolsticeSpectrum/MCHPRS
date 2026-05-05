@@ -52,6 +52,8 @@ pub struct CompilerOptions {
     pub print_before_backend: bool,
     /// The backend variant to be used after compilation
     pub backend_variant: BackendVariant,
+    /// Use old repeater scheduling needed by CHUNGUS 2.
+    pub chungus_compat: bool,
     /// A comma seperated list of passes to run. This can only be used by the rilc driver.
     pub passes: Option<String>,
 }
@@ -79,6 +81,7 @@ impl CompilerOptions {
                 "--wire-dot-out" => self.wire_dot_out = true,
                 "--print-after-all" => self.print_after_all = true,
                 "--print-before-backend" => self.print_before_backend = true,
+                "--chungus-compat" => self.chungus_compat = true,
                 // FIXME: use actual error handling
                 _ => warn!("Unrecognized option: {}", option),
             }
@@ -275,9 +278,10 @@ mod tests {
             print_after_all: false,
             print_before_backend: false,
             backend_variant: BackendVariant::default(),
+            chungus_compat: true,
             passes: None,
         };
-        let options = CompilerOptions::parse(input);
+        let options = CompilerOptions::parse(&format!("{input} --chungus-compat"));
 
         assert_eq!(options, expected_options);
     }

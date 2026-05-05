@@ -9,7 +9,10 @@ impl DirectBackend {
         node.pending_tick = false;
 
         match node.ty {
-            NodeType::Repeater { delay, .. } => {
+            NodeType::Repeater {
+                delay,
+                facing_diode,
+            } => {
                 if node.locked {
                     return;
                 }
@@ -19,13 +22,12 @@ impl DirectBackend {
                     self.set_node(node_id, false, 0);
                 } else if !node.powered {
                     if !should_be_powered {
-                        schedule_tick(
-                            &mut self.scheduler,
-                            node_id,
-                            node,
-                            delay as usize,
-                            TickPriority::Higher,
-                        );
+                        let priority = if self.chungus_compat && facing_diode {
+                            TickPriority::Highest
+                        } else {
+                            TickPriority::Higher
+                        };
+                        schedule_tick(&mut self.scheduler, node_id, node, delay as usize, priority);
                     }
                     self.set_node(node_id, true, 15);
                 }
@@ -64,5 +66,59 @@ impl DirectBackend {
             }
             _ => {} //unreachable!("Node {:?} should not be ticked!", node.ty),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::node::{ForwardLinkRange, Node, NodeInput, NodeType, Nodes};
+    use super::*;
+
+    fn backend(chungus: bool) -> DirectBackend {
+        let mut input = NodeInput::default();
+        input.ss_counts[0] = 255;
+        DirectBackend {
+            nodes: Nodes::new(Box::new([Node {
+                ty: NodeType::Repeater {
+                    delay: 1,
+                    facing_diode: true,
+                },
+                default_inputs: input.clone(),
+                side_inputs: input,
+                fwd_link_range: ForwardLinkRange::default(),
+                is_io: false,
+                powered: false,
+                locked: false,
+                output_power: 0,
+                changed: false,
+                pending_tick: true,
+            }])),
+            chungus_compat: chungus,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn chungus_repeater_uses_old_priority() {
+        let mut backend = backend(true);
+        let node = backend.nodes.get(0);
+
+        backend.tick_node(node);
+
+        let queues = &backend.scheduler.queues_deque[1].0;
+        assert_eq!(queues[TickPriority::Highest as usize], vec![node]);
+        assert!(queues[TickPriority::Higher as usize].is_empty());
+    }
+
+    #[test]
+    fn normal_repeater_uses_current_priority() {
+        let mut backend = backend(false);
+        let node = backend.nodes.get(0);
+
+        backend.tick_node(node);
+
+        let queues = &backend.scheduler.queues_deque[1].0;
+        assert_eq!(queues[TickPriority::Higher as usize], vec![node]);
+        assert!(queues[TickPriority::Highest as usize].is_empty());
     }
 }

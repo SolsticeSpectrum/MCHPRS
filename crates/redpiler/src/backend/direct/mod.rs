@@ -122,6 +122,7 @@ pub struct DirectBackend {
     scheduler: TickScheduler,
     events: Vec<Event>,
     noteblock_info: Vec<(SmallVec<[BlockPos; 1]>, Instrument, u8)>,
+    chungus_compat: bool,
 }
 
 impl DirectBackend {
